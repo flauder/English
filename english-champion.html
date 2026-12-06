@@ -1461,12 +1461,12 @@ const WEEK_GOAL=5;       /* séances complètes par semaine pour réussir le dé
 const INTERVALS=[1,1,3,7,14,30]; /* jours avant la prochaine révision selon le niveau du mot (0 à 5) */
 
 /* ===== ÉTAT LOCAL (aucun compte, aucune IA) ===== */
-const KEY="englishChampion_v1";
+const KEY="englishChampion_v6";
 function defaultState(){return {v:3,name:"",coins:60,streak:0,streakDay:null,words:{},themes:{},eps:{},owned:["lt_navy","lt_pink","sh_white","bg_lilac"],equip:{leotard:"lt_navy",shoes:"sh_white",acc:null,pet:null,bg:"bg_lilac"},avatar:{skin:0,hair:0,hairColor:0},girl:{name:"Zoé",skin:1,hair:1,hairColor:2,leotard:"lt_pink",shoes:"sh_white",acc:null,gymLvl:1,danceLvl:1,gymXp:0,danceXp:0,flex:24,balance:22,rhythm:24,moves:{cartwheel:1,splits:1,beam_walk:1,pirouette:1,arabesque:1,street_groove:1},sessions:0},comp:{best:{},wins:0,trophies:[]},bff:{hearts:0,trips:0,done:{}},gifts:{ready:1,opened:0,stickers:[]},sprintBest:0,daily:null,time:{},act:{},done:{},weeks:0,weekClaimed:null,pin:null,settings:{mic:true},start:null,unlockNote:null,backupCode:null,updatedAt:null,cloudAt:null,lastExport:null,earned:{},life:defaultLife()}}
 function parseState(raw){try{const o=typeof raw==="string"?JSON.parse(raw):raw;if(o&&typeof o==="object"&&o.words)return Object.assign(defaultState(),o)}catch(e){}return null}
 function load(){try{return parseState(localStorage.getItem(KEY))}catch(e){return null}}
 let IDB=null;
-function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open("englishChampion",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>{IDB=r.result;res(IDB)};r.onerror=()=>res(null)}catch(e){res(null)}})}
+function idbOpen(){return new Promise(res=>{try{const r=indexedDB.open("englishChampion_v6",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>{IDB=r.result;res(IDB)};r.onerror=()=>res(null)}catch(e){res(null)}})}
 function idbPut(raw){if(!IDB)return;try{IDB.transaction("kv","readwrite").objectStore("kv").put(raw,KEY)}catch(e){}}
 function idbGet(){return new Promise(res=>{if(!IDB)return res(null);try{const q=IDB.transaction("kv").objectStore("kv").get(KEY);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)}catch(e){res(null)}})}
 function writeLocal(){const raw=JSON.stringify(S);try{localStorage.setItem(KEY,raw)}catch(e){}idbPut(raw)}
@@ -4873,10 +4873,12 @@ document.addEventListener("pointerdown",()=>{const n=Date.now();if(lastAct&&n-la
 document.addEventListener("visibilitychange",()=>{if(document.hidden){epAudioStop();writeLocal();stopSpeech();if(cloudOn()){clearTimeout(pushT);cloudPush()}}});
 window.addEventListener("online",()=>schedulePush());
 async function boot(){try{render()}catch(e){window.__showErr&&window.__showErr(e.message);return}await idbOpen();
-  const fromIdb=parseState(await idbGet());const fromLs=load();
-  /* on garde la copie la plus avancée (en cas d'égalité, la plus récente) */
-  const pa=prog(fromIdb),pb=prog(fromLs);
-  if(fromIdb&&(pa>pb||(pa===pb&&(fromIdb.updatedAt||"")>(fromLs&&fromLs.updatedAt||""))))S=fromIdb;else if(fromLs)S=fromLs;
+  const isReset=/[?&]reset=1\b/.test(location.search);
+  if(isReset){try{localStorage.removeItem(KEY);localStorage.removeItem("englishChampion_v1")}catch(e){}try{if(IDB){const ks=await idbKeys();ks.forEach(idbDel)}}catch(e){}S=defaultState();try{history.replaceState(null,"",location.pathname)}catch(e){}}
+  if(!isReset){const fromIdb=parseState(await idbGet());const fromLs=load();
+    /* on garde la copie la plus avancée (en cas d'égalité, la plus récente) */
+    const pa=prog(fromIdb),pb=prog(fromLs);
+    if(fromIdb&&(pa>pb||(pa===pb&&(fromIdb.updatedAt||"")>(fromLs&&fromLs.updatedAt||""))))S=fromIdb;else if(fromLs)S=fromLs}
   normalize();writeLocal();
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
   V={name:S.name?"home":"onboard"};dailySnap();writeLocal();render();
